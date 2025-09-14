@@ -1,30 +1,32 @@
 using UnityEngine;
 
 /// <summary>
-/// ¹Ì»çÀÏ Å¸ÀÔ ºñÇàÃ¼ ÄÁÆ®·Ñ·¯
-/// Ç×»ó ÀüÁøÇÏ¸ç AI ÀÔ·ÂÀ» ÅëÇØ Å¸°ÙÀ» ÃßÀûÇÏ´Â Æ¯¼º
+/// ë¯¸ì‚¬ì¼ íƒ€ì… ë¹„í–‰ì²´ ì»¨íŠ¸ë¡¤ëŸ¬ - ìˆœìˆ˜ ë¹„í–‰ë§Œ, ì§ë²Œë½ í•´ê²°
 /// </summary>
 public class MissileFlightController : FlightController
 {
-    [Header("Missile Settings")]
+    [Header("Movement Settings")]
     /// <summary>
-    /// ¹Ì»çÀÏ ÃßÁø·Â (Ç×»ó ÃÖ´ë Ãâ·Â)
+    /// ê¸°ë³¸ ì§ì§„ ì¶”ë ¥ (í•­ìƒ ì ìš©)
     /// </summary>
-    [SerializeField] private float acceleration = 2000f;
+    [SerializeField] private float baseForwardThrust = 1500f;
     /// <summary>
-    /// È¸Àü ¼Óµµ (Å¸°Ù ÃßÀû ½Ã »ç¿ë)
+    /// ìŠ¤ë¡œí‹€ ì…ë ¥ì— ë”°ë¥¸ ì¶”ê°€ ì¶”ë ¥
     /// </summary>
-    [SerializeField] protected float turnSpeed = 100f;
-    /// <summary>
-    /// ÃÖ´ë È¸Àü °¢¼Óµµ Á¦ÇÑ
-    /// </summary>
-    [SerializeField] private float maxAngularVelocity = 10f;
+    [SerializeField] private float additionalThrust = 500f;
 
     protected override void Awake()
     {
         base.Awake();
-        // ¹Ì»çÀÏÀº °¢¼Óµµ Á¦ÇÑ ¼³Á¤
-        rb.maxAngularVelocity = maxAngularVelocity;
+
+        this.maxSpeed = 80f;
+        this.maxBoostSpeed = 80f;
+        this.maxAngularSpeed = 8f;
+        this.angularAcceleration = 15f;
+
+        rb.angularDamping = 3f;
+        rb.linearDamping = 1f;
+        rb.useGravity = false;
     }
 
     protected override void HandleFlightInput()
@@ -34,63 +36,72 @@ public class MissileFlightController : FlightController
     }
 
     /// <summary>
-    /// ¹Ì»çÀÏ ÃßÁø Ã³¸® - Ç×»ó ÃÖ´ë Ãâ·ÂÀ¸·Î ÀüÁø
+    /// ê¸°ë³¸ ì§ì§„ + ìŠ¤ë¡œí‹€ ì¶”ê°€ ì¶”ë ¥
     /// </summary>
     private void HandleMovement()
     {
-        // ¹Ì»çÀÏÀº Ç×»ó ÃÖ°í Ãß·ÂÀ¸·Î ÀüÁø (Ç® ½º·ÎÆ² »óÅÂ)
-        Vector3 forwardThrust = transform.forward * acceleration;
+        Vector3 forwardThrust = transform.forward * baseForwardThrust;
+
+        float throttleInput = GetThrottleInput();
+        if (Mathf.Abs(throttleInput) > 0.1f)
+        {
+            Vector3 additionalForwardThrust = transform.forward * throttleInput * additionalThrust;
+            forwardThrust += additionalForwardThrust;
+        }
+
         rb.AddForce(forwardThrust);
     }
 
     /// <summary>
-    /// ¹Ì»çÀÏ È¸Àü Ã³¸® - AI ÀÔ·Â¿¡ µû¸¥ ¿ä/ÇÇÄ¡/·Ñ Á¶ÀÛ
+    /// ì¿¼í„°ë‹ˆì–¸ ê¸°ë°˜ íšŒì „ìœ¼ë¡œ ì§ë²Œë½ í•´ê²°
     /// </summary>
     private void HandleRotation()
     {
-        Vector2 moveInput = GetMoveInput();
+        Debug.Log($"Origin : {rb.angularVelocity}");
+        float pitchInput = GetPitchInput();
+        float yawInput = GetYawInput();
+        float rollInput = GetRollInput();
 
-        // ¿ä(Yaw) - A/D ÀÔ·Â (ÁÂ¿ì È¸Àü)
-        float yaw = moveInput.x * turnSpeed * Time.fixedDeltaTime;
-        rb.AddTorque(transform.up * yaw);
+        // ì…ë ¥ê°’ì„ ê°ë„ë¡œ ë³€í™˜ (í”„ë ˆì„ ë…ë¦½ì )
+        float deltaTime = Time.fixedDeltaTime;
+        float pitchAngle = pitchInput * maxAngularSpeed * deltaTime;
+        float yawAngle = yawInput * maxAngularSpeed * deltaTime;
+        float rollAngle = rollInput * maxAngularSpeed * deltaTime;
 
-        // ÇÇÄ¡(Pitch) - W/S ÀÔ·ÂÀ» ÇÇÄ¡·Î »ç¿ë (AI°¡ Å¸°Ù ÃßÀû¿ëÀ¸·Î ¼³Á¤)
-        float pitch = moveInput.y * turnSpeed * Time.fixedDeltaTime;
-        rb.AddTorque(transform.right * pitch);
+        // ê° ì¶•ë³„ íšŒì „ ì¿¼í„°ë‹ˆì–¸ ìƒì„± (ë¡œì»¬ ì¢Œí‘œê³„ ê¸°ì¤€)
+        Quaternion pitchRotation = Quaternion.AngleAxis(pitchAngle * Mathf.Rad2Deg, Vector3.right);
+        Quaternion yawRotation = Quaternion.AngleAxis(yawAngle * Mathf.Rad2Deg, Vector3.up);
+        Quaternion rollRotation = Quaternion.AngleAxis(rollAngle * Mathf.Rad2Deg, Vector3.forward);
 
-        // ·ÑÀº ÀÌº¥Æ® ±â¹İÀ¸·Î Ã³¸® (±Ş±âµ¿ ½Ã »ç¿ë)
-    }
+        // íšŒì „ ìˆœì„œ: Roll -> Pitch -> Yaw (í•­ê³µê¸° í‘œì¤€)
+        Quaternion combinedRotation = yawRotation * pitchRotation * rollRotation;
 
-    /// <summary>
-    /// ±Ş±âµ¿¿ë ·Ñ ¿ŞÂÊ
-    /// </summary>
-    protected override void OnRollLeftInput()
-    {
-        Vector3 rollTorque = -transform.forward * turnSpeed * 2f;
-        rb.AddTorque(rollTorque, ForceMode.Impulse);
-    }
+        // í˜„ì¬ íšŒì „ì—ì„œ ëª©í‘œ íšŒì „ìœ¼ë¡œì˜ ì°¨ì´ ê³„ì‚°
+        Quaternion currentRotation = transform.rotation;
+        Quaternion targetRotation = currentRotation * combinedRotation;
 
-    /// <summary>
-    /// ±Ş±âµ¿¿ë ·Ñ ¿À¸¥ÂÊ
-    /// </summary>
-    protected override void OnRollRightInput()
-    {
-        Vector3 rollTorque = transform.forward * turnSpeed * 2f;
-        rb.AddTorque(rollTorque, ForceMode.Impulse);
-    }
+        // ì¿¼í„°ë‹ˆì–¸ ì°¨ì´ë¥¼ ê°ì†ë„ë¡œ ë³€í™˜
+        Quaternion rotationDiff = targetRotation * Quaternion.Inverse(currentRotation);
 
-    /// <summary>
-    /// ¹Ì»çÀÏÀº »ó½Â/ÇÏ°­ ´ë½Å ±Ş°İÇÑ ÇÇÄ¡ º¯°æ »ç¿ë
-    /// </summary>
-    protected override void OnPitchUpInput()
-    {
-        Vector3 pitchTorque = -transform.right * turnSpeed * 3f;
-        rb.AddTorque(pitchTorque, ForceMode.Impulse);
-    }
+        // ì¿¼í„°ë‹ˆì–¸ì„ ì¶•-ê°ë„ í‘œí˜„ìœ¼ë¡œ ë³€í™˜
+        rotationDiff.ToAngleAxis(out float angle, out Vector3 axis);
 
-    protected override void OnPitchDownInput()
-    {
-        Vector3 pitchTorque = transform.right * turnSpeed * 3f;
-        rb.AddTorque(pitchTorque, ForceMode.Impulse);
+        // ê°ë„ë¥¼ -180~180 ë²”ìœ„ë¡œ ì •ê·œí™”
+        if (angle > 180f) angle -= 360f;
+
+        // ëª©í‘œ ê°ì†ë„ ê³„ì‚°
+        Vector3 targetAngularVelocity = axis * (angle * Mathf.Deg2Rad / deltaTime);
+
+        // NaN ì²´í¬
+        if (float.IsNaN(targetAngularVelocity.x) || float.IsNaN(targetAngularVelocity.y) || float.IsNaN(targetAngularVelocity.z))
+        {
+            targetAngularVelocity = Vector3.zero;
+        }
+
+        // í˜„ì¬ ê°ì†ë„ì™€ì˜ ì°¨ì´ ê³„ì‚° ë° í† í¬ ì ìš©
+        Vector3 angularVelocityError = targetAngularVelocity - rb.angularVelocity;
+        rb.AddTorque(angularVelocityError * angularAcceleration, ForceMode.Acceleration);
+
+        Debug.Log($"Result : {rb.angularVelocity}");
     }
 }

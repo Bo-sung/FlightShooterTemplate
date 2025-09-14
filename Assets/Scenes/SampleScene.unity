@@ -332,9 +332,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   rb: {fileID: 338609512}
-  acceleration: 2000
-  turnSpeed: 100
-  maxAngularVelocity: 10
+  maxSpeed: 50
+  maxBoostSpeed: 80
+  maxAngularSpeed: 5
+  angularAcceleration: 10
+  baseForwardThrust: 0
+  additionalThrust: 0
 --- !u!114 &338609514
 MonoBehaviour:
   m_ObjectHideFlags: 0

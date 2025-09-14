@@ -2,116 +2,236 @@ using UnityEngine;
 using System;
 
 /// <summary>
-/// AI¿ë ºñÇà ÀÔ·Â Ã³¸® Å¬·¡½º
-/// AI ·ÎÁ÷¿¡¼­ Á÷Á¢ ÀÔ·Â°ªÀ» ¼³Á¤ÇÏ¿© ºñÇàÃ¼ Á¦¾î
+/// ìƒˆë¡œìš´ ì…ë ¥ ì‹œìŠ¤í…œì— ë§ëŠ” AIìš© ë¹„í–‰ ì…ë ¥ ì²˜ë¦¬ í´ë˜ìŠ¤
+/// AI ë¡œì§ì— ì˜í•´ ì…ë ¥ê°’ì´ ì„¤ì •ë˜ì–´ ë¹„í–‰ì²´ë¥¼ ì œì–´
 /// </summary>
 public class AIFlightInput : MonoBehaviour, IFlightInput
 {
-    // ¿¬¼ÓÀûÀÎ ÀÔ·Â°ªµé (AI°¡ Á÷Á¢ ¼³Á¤)
+    // ë¹„í–‰ ê´€ë ¨ ì…ë ¥ê°’ (AIì— ì˜í•´ ì„¤ì •)
     /// <summary>
-    /// W/S(½º·ÎÆ²), A/D(¿ä) ÀÔ·Â°ª - AI°¡ Å¸°Ù ÃßÀû µîÀ» À§ÇØ ¼³Á¤
+    /// í”¼ì¹˜ ì…ë ¥ê°’ (-1~1)
     /// </summary>
-    public Vector2 MoveInput { get; set; }
+    public float PitchInput { get; set; }
     /// <summary>
-    /// Á¶ÁØ ¹æÇâ ÀÔ·Â°ª - AI°¡ Å¸°Ù À§Ä¡ µîÀ» ±â¹İÀ¸·Î ¼³Á¤
+    /// ìš” ì…ë ¥ê°’ (-1~1)
+    /// </summary>
+    public float YawInput { get; set; }
+    /// <summary>
+    /// ë¡¤ ì…ë ¥ê°’ (-1~1)
+    /// </summary>
+    public float RollInput { get; set; }
+    /// <summary>
+    /// ìŠ¤ë¡œí‹€ ì…ë ¥ê°’ (-1~1)
+    /// </summary>
+    public float ThrottleInput { get; set; }
+    /// <summary>
+    /// ì‹œì„  ì´ë™ ì…ë ¥ê°’
     /// </summary>
     public Vector2 LookInput { get; set; }
-    /// <summary>
-    /// ºÎ½ºÅÍ »ç¿ë ¿©ºÎ - AI°¡ »óÈ²¿¡ µû¶ó ¼³Á¤
-    /// </summary>
-    public bool SprintInput { get; set; }
 
-    // ºñÇà Á¦¾î ÀÌº¥Æ®µé
-    /// <summary>
-    /// AI°¡ °ø°İ ¸í·ÉÀ» ³»¸± ¶§ ¹ßµ¿
-    /// </summary>
-    public event Action OnAttack;
-    /// <summary>
-    /// AI°¡ ½ºÅ³À» º¯°æÇÒ ¶§ ¹ßµ¿
-    /// </summary>
-    public event Action OnPreviousSkill;
-    /// <summary>
-    /// AI°¡ ½ºÅ³À» º¯°æÇÒ ¶§ ¹ßµ¿
-    /// </summary>
+    // ìƒíƒœ í™•ì¸ìš© í”„ë¡œí¼í‹°ë“¤
+    public bool IsAttacking { get; private set; }
+    public bool IsZooming { get; private set; }
+    public bool IsUsingSkill { get; private set; }
+
+    // ê³µê²© ê´€ë ¨ ì´ë²¤íŠ¸ë“¤
+    public event Action OnAttackStarted;
+    public event Action OnAttackHeld;
+    public event Action OnAttackReleased;
+
+    // ì¤Œ ê´€ë ¨ ì´ë²¤íŠ¸ë“¤
+    public event Action OnZoomStarted;
+    public event Action OnZoomReleased;
+
+    // ìŠ¤í‚¬ ê´€ë ¨ ì´ë²¤íŠ¸ë“¤
     public event Action OnNextSkill;
-    /// <summary>
-    /// AI°¡ ±Ş»ó½Â ±âµ¿À» ½ÇÇàÇÒ ¶§ ¹ßµ¿
-    /// </summary>
-    public event Action OnAscend;
-    /// <summary>
-    /// AI°¡ ±ŞÇÏ°­ ±âµ¿À» ½ÇÇàÇÒ ¶§ ¹ßµ¿
-    /// </summary>
-    public event Action OnDescend;
-    /// <summary>
-    /// AI°¡ ÁÂÃø ·Ñ ±âµ¿À» ½ÇÇàÇÒ ¶§ ¹ßµ¿
-    /// </summary>
-    public event Action OnRollLeft;
-    /// <summary>
-    /// AI°¡ ¿ìÃø ·Ñ ±âµ¿À» ½ÇÇàÇÒ ¶§ ¹ßµ¿
-    /// </summary>
-    public event Action OnRollRight;
+    public event Action OnPreviousSkill;
+    public event Action OnUseSkillStarted;
+    public event Action OnUseSkillHeld;
+    public event Action OnUseSkillReleased;
 
-    // AI°¡ ÇÊ¿ä¿¡ µû¶ó ÀÌº¥Æ®¸¦ ¹ß»ı½ÃÅ°´Â ¸Ş¼­µåµé
+    // AIì— ì˜í•´ í˜¸ì¶œë  íŠ¸ë¦¬ê±° ë©”ì„œë“œë“¤
+
+    // ê³µê²© ì œì–´
     /// <summary>
-    /// AI°¡ °ø°İÀ» ½ÇÇàÇÒ ¶§ È£Ãâ
+    /// AIê°€ ê³µê²©ì„ ì‹œì‘í•  ë•Œ í˜¸ì¶œ
     /// </summary>
-    public void TriggerAttack() => OnAttack?.Invoke();
+    public void StartAttack()
+    {
+        if (!IsAttacking)
+        {
+            IsAttacking = true;
+            OnAttackStarted?.Invoke();
+        }
+    }
 
     /// <summary>
-    /// AI°¡ ½ºÅ³À» º¯°æÇÒ ¶§ È£Ãâ
+    /// AIê°€ ê³µê²©ì„ ìœ ì§€í•  ë•Œ í˜¸ì¶œ (Updateì—ì„œ í˜¸ì¶œ)
     /// </summary>
-    /// <param name="next">true¸é ´ÙÀ½ ½ºÅ³, false¸é ÀÌÀü ½ºÅ³</param>
+    public void ContinueAttack()
+    {
+        if (IsAttacking)
+        {
+            OnAttackHeld?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// AIê°€ ê³µê²©ì„ ì¤‘ë‹¨í•  ë•Œ í˜¸ì¶œ
+    /// </summary>
+    public void StopAttack()
+    {
+        if (IsAttacking)
+        {
+            IsAttacking = false;
+            OnAttackReleased?.Invoke();
+        }
+    }
+
+    // ì¤Œ ì œì–´
+    /// <summary>
+    /// AIê°€ ì¤Œì„ ì‹œì‘í•  ë•Œ í˜¸ì¶œ
+    /// </summary>
+    public void StartZoom()
+    {
+        if (!IsZooming)
+        {
+            IsZooming = true;
+            OnZoomStarted?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// AIê°€ ì¤Œì„ í•´ì œí•  ë•Œ í˜¸ì¶œ
+    /// </summary>
+    public void StopZoom()
+    {
+        if (IsZooming)
+        {
+            IsZooming = false;
+            OnZoomReleased?.Invoke();
+        }
+    }
+
+    // ìŠ¤í‚¬ ì œì–´
+    /// <summary>
+    /// AIê°€ ìŠ¤í‚¬ ì‚¬ìš©ì„ ì‹œì‘í•  ë•Œ í˜¸ì¶œ
+    /// </summary>
+    public void StartUsingSkill()
+    {
+        if (!IsUsingSkill)
+        {
+            IsUsingSkill = true;
+            OnUseSkillStarted?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// AIê°€ ìŠ¤í‚¬ ì‚¬ìš©ì„ ìœ ì§€í•  ë•Œ í˜¸ì¶œ (Updateì—ì„œ í˜¸ì¶œ)
+    /// </summary>
+    public void ContinueUsingSkill()
+    {
+        if (IsUsingSkill)
+        {
+            OnUseSkillHeld?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// AIê°€ ìŠ¤í‚¬ ì‚¬ìš©ì„ ì¤‘ë‹¨í•  ë•Œ í˜¸ì¶œ
+    /// </summary>
+    public void StopUsingSkill()
+    {
+        if (IsUsingSkill)
+        {
+            IsUsingSkill = false;
+            OnUseSkillReleased?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// AIê°€ ìŠ¤í‚¬ì„ ì „í™˜í•  ë•Œ í˜¸ì¶œ
+    /// </summary>
+    /// <param name="next">trueë©´ ë‹¤ìŒ ìŠ¤í‚¬, falseë©´ ì´ì „ ìŠ¤í‚¬</param>
     public void TriggerSkillSwitch(bool next)
     {
         if (next) OnNextSkill?.Invoke();
         else OnPreviousSkill?.Invoke();
     }
 
-    /// <summary>
-    /// AI°¡ ±Ş»ó½Â ±âµ¿À» ½ÇÇàÇÒ ¶§ È£Ãâ
-    /// </summary>
-    public void TriggerPitchUp() => OnAscend?.Invoke();
+    // AI ì œì–´ ë©”ì„œë“œë“¤
 
     /// <summary>
-    /// AI°¡ ±ŞÇÏ°­ ±âµ¿À» ½ÇÇàÇÒ ¶§ È£Ãâ
+    /// AIì˜ ëª¨ë“  ë¹„í–‰ ì…ë ¥ì„ í•œë²ˆì— ì„¤ì •
     /// </summary>
-    public void TriggerPitchDown() => OnDescend?.Invoke();
-
-    /// <summary>
-    /// AI°¡ ÁÂÃø ·Ñ ±âµ¿À» ½ÇÇàÇÒ ¶§ È£Ãâ
-    /// </summary>
-    public void TriggerRollLeft() => OnRollLeft?.Invoke();
-
-    /// <summary>
-    /// AI°¡ ¿ìÃø ·Ñ ±âµ¿À» ½ÇÇàÇÒ ¶§ È£Ãâ
-    /// </summary>
-    public void TriggerRollRight() => OnRollRight?.Invoke();
-
-    /// <summary>
-    /// AI°¡ Å¸°ÙÀ» ÇâÇÑ ¿ä/½º·ÎÆ² ÀÔ·ÂÀ» ¼³Á¤
-    /// </summary>
-    /// <param name="yaw">¿ä ÀÔ·Â (-1~1)</param>
-    /// <param name="throttle">½º·ÎÆ² ÀÔ·Â (-1~1)</param>
-    public void SetMoveInput(float yaw, float throttle)
+    /// <param name="pitch">í”¼ì¹˜ ì…ë ¥ (-1~1)</param>
+    /// <param name="yaw">ìš” ì…ë ¥ (-1~1)</param>
+    /// <param name="roll">ë¡¤ ì…ë ¥ (-1~1)</param>
+    /// <param name="throttle">ìŠ¤ë¡œí‹€ ì…ë ¥ (-1~1)</param>
+    public void SetFlightInputs(float pitch, float yaw, float roll, float throttle)
     {
-        MoveInput = new Vector2(yaw, throttle);
+        PitchInput = Mathf.Clamp(pitch, -1f, 1f);
+        YawInput = Mathf.Clamp(yaw, -1f, 1f);
+        RollInput = Mathf.Clamp(roll, -1f, 1f);
+        ThrottleInput = Mathf.Clamp(throttle, -1f, 1f);
     }
 
     /// <summary>
-    /// AI°¡ Á¶ÁØ ¹æÇâÀ» ¼³Á¤
+    /// AIì˜ ì‹œì„  ë°©í–¥ì„ ì„¤ì •
     /// </summary>
-    /// <param name="aimDirection">Á¶ÁØ ¹æÇâ º¤ÅÍ</param>
+    /// <param name="aimDirection">ì¡°ì¤€ ë°©í–¥ ë²¡í„°</param>
     public void SetLookInput(Vector2 aimDirection)
     {
         LookInput = aimDirection;
     }
 
     /// <summary>
-    /// AI°¡ ºÎ½ºÅÍ »ç¿ë ¿©ºÎ¸¦ ¼³Á¤
+    /// AIê°€ íƒ€ê²Ÿì„ í–¥í•´ íšŒì „í•˜ë„ë¡ ì…ë ¥ ì„¤ì •
     /// </summary>
-    /// <param name="useBoost">ºÎ½ºÅÍ »ç¿ë ¿©ºÎ</param>
-    public void SetBoostInput(bool useBoost)
+    /// <param name="targetDirection">íƒ€ê²Ÿ ë°©í–¥ (ì›”ë“œ ì¢Œí‘œ)</param>
+    /// <param name="currentForward">í˜„ì¬ ì „ë°© ë²¡í„°</param>
+    /// <param name="maxInputStrength">ìµœëŒ€ ì…ë ¥ ê°•ë„ (0~1)</param>
+    public void SetInputsTowardTarget(Vector3 targetDirection, Vector3 currentForward, float maxInputStrength = 1f)
     {
-        SprintInput = useBoost;
+        Vector3 directionToTarget = targetDirection.normalized;
+        Vector3 currentDirection = currentForward.normalized;
+
+        // ë‘ ë²¡í„°ê°„ì˜ íšŒì „ í•„ìš”ëŸ‰ ê³„ì‚°
+        Vector3 cross = Vector3.Cross(currentDirection, directionToTarget);
+        float dot = Vector3.Dot(currentDirection, directionToTarget);
+
+        // í”¼ì¹˜ (ìƒí•˜)
+        float pitchError = Vector3.Dot(cross, transform.right);
+        PitchInput = Mathf.Clamp(pitchError * maxInputStrength, -1f, 1f);
+
+        // ìš” (ì¢Œìš°)
+        float yawError = Vector3.Dot(cross, transform.up);
+        YawInput = Mathf.Clamp(yawError * maxInputStrength, -1f, 1f);
+
+        // ë¡¤ì€ ê¸°ë³¸ì ìœ¼ë¡œ 0 (í•„ìš”ì‹œ ë³„ë„ ë¡œì§ ì¶”ê°€)
+        RollInput = 0f;
+    }
+
+    /// <summary>
+    /// ëª¨ë“  ì…ë ¥ì„ ì´ˆê¸°í™”
+    /// </summary>
+    public void ResetAllInputs()
+    {
+        PitchInput = 0f;
+        YawInput = 0f;
+        RollInput = 0f;
+        ThrottleInput = 0f;
+        LookInput = Vector2.zero;
+
+        StopAttack();
+        StopZoom();
+        StopUsingSkill();
+    }
+
+    private void Update()
+    {
+        // ì§€ì†ì ì¸ ì•¡ì…˜ë“¤ì„ ë§¤ í”„ë ˆì„ í˜¸ì¶œ
+        ContinueAttack();
+        ContinueUsingSkill();
     }
 }

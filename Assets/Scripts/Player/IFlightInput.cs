@@ -3,47 +3,49 @@ using System;
 
 public interface IFlightInput
 {
-    // ¿¬¼ÓÀûÀÎ ÀÔ·Â°ªµé (¸Å ÇÁ·¹ÀÓ È®ÀÎ)
-    /// <summary>
-    /// W/S - ½º·ÎÆ² °¡¼Ó/°¨¼Ó, A/D - ¿ä(ÁÂ¿ì È¸Àü)
-    /// </summary>
-    Vector2 MoveInput { get; }
-    /// <summary>
-    /// ¸¶¿ì½º - µ¶¸³ÀûÀÎ Á¶ÁØ ½Ã½ºÅÛ (ºñÇà Á¦¾î¿Í ºĞ¸®)
-    /// </summary>
+    // ë¹„í–‰ ê´€ë ¨ ì…ë ¥ê°’ë“¤
+    float PitchInput { get; }
+    float YawInput { get; }
+    float RollInput { get; }
+    float ThrottleInput { get; }
     Vector2 LookInput { get; }
-    /// <summary>
-    /// Shift - ºÎ½ºÅÍ/°í¼Ó ºñÇà
-    /// </summary>
-    bool SprintInput { get; }
 
-    // ºñÇà ½Ã¹Ä·¹ÀÌ¼Ç °ü·Ã ¼ø°£ÀûÀÎ ÀÔ·Â ÀÌº¥Æ®µé
+    // ê³µê²© ê´€ë ¨ ì´ë²¤íŠ¸ë“¤ (ì…ë ¥ ì‹œê°„ì— ë”°ë¼ êµ¬ë¶„)
     /// <summary>
-    /// ¸¶¿ì½º Å¬¸¯ - ½ºÅ³/¹«±â ¹ß»ç
+    /// ê³µê²© ë²„íŠ¼ì„ ëˆ„ë¥¸ ìˆœê°„
     /// </summary>
-    event Action OnAttack;
+    event Action OnAttackStarted;
     /// <summary>
-    /// ShiftÅ° - ÀÌÀü ½ºÅ³
+    /// ê³µê²© ë²„íŠ¼ì„ ëˆ„ë¥´ê³  ìˆëŠ” ë™ì•ˆ (ë§¤ í”„ë ˆì„)
     /// </summary>
+    event Action OnAttackHeld;
+    /// <summary>
+    /// ê³µê²© ë²„íŠ¼ì„ ë—€ ìˆœê°„
+    /// </summary>
+    event Action OnAttackReleased;
+
+    // ì¤Œ ê´€ë ¨ ì´ë²¤íŠ¸ë“¤
+    event Action OnZoomStarted;
+    event Action OnZoomReleased;
+
+    // ìŠ¤í‚¬ ê´€ë ¨ ì´ë²¤íŠ¸ë“¤
+    event Action OnNextSkill;
     event Action OnPreviousSkill;
     /// <summary>
-    /// 2Å° - ´ÙÀ½ ½ºÅ³
+    /// ìŠ¤í‚¬ ì‚¬ìš© ë²„íŠ¼ì„ ëˆ„ë¥¸ ìˆœê°„
     /// </summary>
-    event Action OnNextSkill;
+    event Action OnUseSkillStarted;
     /// <summary>
-    /// Space - ÇÇÄ¡ ¾÷ (±â¼ö ¿Ã¸®±â)
+    /// ìŠ¤í‚¬ ì‚¬ìš© ë²„íŠ¼ì„ ëˆ„ë¥´ê³  ìˆëŠ” ë™ì•ˆ
     /// </summary>
-    event Action OnAscend;
+    event Action OnUseSkillHeld;
     /// <summary>
-    /// C - ÇÇÄ¡ ´Ù¿î (±â¼ö ³»¸®±â)
+    /// ìŠ¤í‚¬ ì‚¬ìš© ë²„íŠ¼ì„ ë—€ ìˆœê°„
     /// </summary>
-    event Action OnDescend;
-    /// <summary>
-    /// 1Å° - ·Ñ ¿ŞÂÊ (±âÃ¼ ¿ŞÂÊ ±â¿ï±â)
-    /// </summary>
-    event Action OnRollLeft;
-    /// <summary>
-    /// E - ·Ñ ¿À¸¥ÂÊ (±âÃ¼ ¿À¸¥ÂÊ ±â¿ï±â)
-    /// </summary>
-    event Action OnRollRight;
+    event Action OnUseSkillReleased;
+
+    // ì…ë ¥ ìƒíƒœ í™•ì¸ìš© í”„ë¡œí¼í‹°
+    bool IsAttacking { get; }
+    bool IsZooming { get; }
+    bool IsUsingSkill { get; }
 }

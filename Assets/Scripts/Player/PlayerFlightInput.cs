@@ -2,109 +2,130 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using System;
 
-/// <summary>
-/// ÇÃ·¹ÀÌ¾î¿ë ºñÇà ÀÔ·Â Ã³¸® Å¬·¡½º
-/// ¿¡ÀÌ½º ÄÄ¹î ½ºÅ¸ÀÏ Å°º¸µå Á¶ÀÛ ¹æ½Ä Àû¿ë
-/// </summary>
 public class PlayerFlightInput : MonoBehaviour, IFlightInput
 {
-    private InputSystem_Actions inputActions;
+    private FlightSimulation_InputActions inputActions;
 
-    // ¿¬¼ÓÀûÀÎ ÀÔ·Â°ªµé (¸Å ÇÁ·¹ÀÓ È®ÀÎ)
-    /// <summary>
-    /// W/S(½º·ÎÆ²), A/D(¿ä) ÀÔ·Â°ª
-    /// </summary>
-    public Vector2 MoveInput { get; private set; }
-    /// <summary>
-    /// ¸¶¿ì½º ÀÔ·Â°ª (Á¶ÁØ ½Ã½ºÅÛ¿ë, ºñÇà Á¦¾î¿Í ºĞ¸®)
-    /// </summary>
+    // ë¹„í–‰ ê´€ë ¨ ì…ë ¥ê°’ë“¤
+    public float PitchInput { get; private set; }
+    public float YawInput { get; private set; }
+    public float RollInput { get; private set; }
+    public float ThrottleInput { get; private set; }
     public Vector2 LookInput { get; private set; }
-    /// <summary>
-    /// ShiftÅ° ºÎ½ºÅÍ ÀÔ·Â »óÅÂ
-    /// </summary>
-    public bool SprintInput { get; private set; }
 
-    // ºñÇà Á¦¾î ÀÌº¥Æ®µé
-    /// <summary>
-    /// ¸¶¿ì½º Å¬¸¯ - ½ºÅ³/¹«±â ¹ß»ç
-    /// </summary>
-    public event Action OnAttack;
-    /// <summary>
-    /// ShiftÅ° - ÀÌÀü ½ºÅ³ (ºÎ½ºÅÍ¿Í °â¿ë, canceled ½Ã ¹ßµ¿)
-    /// </summary>
-    public event Action OnPreviousSkill;
-    /// <summary>
-    /// 2Å° - ´ÙÀ½ ½ºÅ³
-    /// </summary>
+    // ìƒíƒœ í™•ì¸ìš©
+    public bool IsAttacking { get; private set; }
+    public bool IsZooming { get; private set; }
+    public bool IsUsingSkill { get; private set; }
+
+    // ê³µê²© ì´ë²¤íŠ¸
+    public event Action OnAttackStarted;
+    public event Action OnAttackHeld;
+    public event Action OnAttackReleased;
+
+    // ì¤Œ ì´ë²¤íŠ¸
+    public event Action OnZoomStarted;
+    public event Action OnZoomReleased;
+
+    // ìŠ¤í‚¬ ì´ë²¤íŠ¸
     public event Action OnNextSkill;
-    /// <summary>
-    /// SpaceÅ° - ÇÇÄ¡ ¾÷ (±â¼ö ¿Ã¸®±â)
-    /// </summary>
-    public event Action OnAscend;
-    /// <summary>
-    /// CÅ° - ÇÇÄ¡ ´Ù¿î (±â¼ö ³»¸®±â)
-    /// </summary>
-    public event Action OnDescend;
-    /// <summary>
-    /// 1Å° - ·Ñ ¿ŞÂÊ (±âÃ¼ ¿ŞÂÊ ±â¿ï±â)
-    /// </summary>
-    public event Action OnRollLeft;
-    /// <summary>
-    /// EÅ° - ·Ñ ¿À¸¥ÂÊ (±âÃ¼ ¿À¸¥ÂÊ ±â¿ï±â)
-    /// </summary>
-    public event Action OnRollRight;
+    public event Action OnPreviousSkill;
+    public event Action OnUseSkillStarted;
+    public event Action OnUseSkillHeld;
+    public event Action OnUseSkillReleased;
 
     private void Awake()
     {
-        inputActions = new InputSystem_Actions();
+        inputActions = new FlightSimulation_InputActions();
     }
 
     private void OnEnable()
     {
-        inputActions.Player.Enable();
+        inputActions.Flight.Enable();
 
-        // ¼ø°£ÀûÀÎ ¹öÆ° ÀÔ·Âµé - ÀÌº¥Æ® ¹æ½Ä
-        inputActions.Player.Attack.performed += _ => OnAttack?.Invoke();
-        inputActions.Player.Next.performed += _ => OnNextSkill?.Invoke();           // 2Å°
-        inputActions.Player.Jump.performed += _ => OnAscend?.Invoke();             // Space
-        inputActions.Player.Crouch.performed += _ => OnDescend?.Invoke();          // C
-        inputActions.Player.Previous.performed += _ => OnRollLeft?.Invoke();       // 1Å°
-        inputActions.Player.Interact.performed += _ => OnRollRight?.Invoke();      // EÅ°
+        // ê³µê²© ì…ë ¥ ì²˜ë¦¬ (started, performed, canceled)
+        inputActions.Flight.Attack.started += OnAttackInputStarted;
+        inputActions.Flight.Attack.canceled += OnAttackInputCanceled;
 
-        // Shift´Â ºÎ½ºÅÍ¿Í ½ºÅ³ º¯°æ °â¿ë (Âª°Ô ´©¸£¸é ½ºÅ³ º¯°æ)
-        inputActions.Player.Sprint.performed += _ => SprintInput = true;
-        inputActions.Player.Sprint.canceled += OnSprintReleased;
+        // ì¤Œ ì…ë ¥ ì²˜ë¦¬
+        inputActions.Flight.Zoom.started += OnZoomInputStarted;
+        inputActions.Flight.Zoom.canceled += OnZoomInputCanceled;
+
+        // ìŠ¤í‚¬ ì‚¬ìš© ì…ë ¥ ì²˜ë¦¬
+        inputActions.Flight.UseSkill.started += OnUseSkillInputStarted;
+        inputActions.Flight.UseSkill.canceled += OnUseSkillInputCanceled;
+
+        // ìŠ¤í‚¬ ì „í™˜ (íœ )
+        inputActions.Flight.SkillWheel.performed += OnSkillWheel;
     }
 
     private void OnDisable()
     {
-        inputActions.Player.Disable();
+        inputActions.Flight.Disable();
     }
 
     private void Update()
     {
-        // ¿¬¼ÓÀûÀÎ ÀÔ·Â°ªµé ¸Å ÇÁ·¹ÀÓ ¾÷µ¥ÀÌÆ®
-        Vector2 rawMoveInput = inputActions.Player.Move.ReadValue<Vector2>();
+        // ì—°ì†ì ì¸ ì…ë ¥ê°’ ì—…ë°ì´íŠ¸
+        PitchInput = inputActions.Flight.Pitch.ReadValue<float>();
+        YawInput = inputActions.Flight.Yaw.ReadValue<float>();
+        RollInput = inputActions.Flight.Roll.ReadValue<float>();
+        ThrottleInput = inputActions.Flight.Throttle.ReadValue<float>();
+        LookInput = inputActions.Flight.Look.ReadValue<Vector2>();
 
-        // W/S¸¦ ½º·ÎÆ²(-1~1), A/D¸¦ ¿ä(-1~1)·Î ÇØ¼®
-        MoveInput = new Vector2(rawMoveInput.x, rawMoveInput.y); // x=¿ä, y=½º·ÎÆ²
+        // ì§€ì†ì ì¸ ì…ë ¥ ì´ë²¤íŠ¸ ì²˜ë¦¬
+        if (IsAttacking)
+            OnAttackHeld?.Invoke();
 
-        // ¸¶¿ì½º´Â Á¶ÁØ ½Ã½ºÅÛ¿ë (ºñÇà Á¦¾î¿Í ºĞ¸®)
-        LookInput = inputActions.Player.Look.ReadValue<Vector2>();
+        if (IsUsingSkill)
+            OnUseSkillHeld?.Invoke();
     }
 
-    /// <summary>
-    /// ShiftÅ°¸¦ Âª°Ô ´­·¶´Ù ¶ÃÀ» ¶§ ÀÌÀü ½ºÅ³·Î Ã³¸®
-    /// </summary>
-    private void OnSprintReleased(InputAction.CallbackContext context)
+    // ì…ë ¥ ì½œë°±
+    private void OnAttackInputStarted(InputAction.CallbackContext context)
     {
-        SprintInput = false;
+        IsAttacking = true;
+        OnAttackStarted?.Invoke();
+    }
 
-        // Âª°Ô ´­·¶´Ù ¶¾ °æ¿ì ½ºÅ³ º¯°æÀ¸·Î Ã³¸® (0.3ÃÊ ÀÌÇÏ)
-        if (context.duration < 0.3f)
-        {
+    private void OnAttackInputCanceled(InputAction.CallbackContext context)
+    {
+        IsAttacking = false;
+        OnAttackReleased?.Invoke();
+    }
+
+    private void OnZoomInputStarted(InputAction.CallbackContext context)
+    {
+        IsZooming = true;
+        OnZoomStarted?.Invoke();
+    }
+
+    private void OnZoomInputCanceled(InputAction.CallbackContext context)
+    {
+        IsZooming = false;
+        OnZoomReleased?.Invoke();
+    }
+
+    private void OnUseSkillInputStarted(InputAction.CallbackContext context)
+    {
+        IsUsingSkill = true;
+        OnUseSkillStarted?.Invoke();
+    }
+
+    private void OnUseSkillInputCanceled(InputAction.CallbackContext context)
+    {
+        IsUsingSkill = false;
+        OnUseSkillReleased?.Invoke();
+    }
+
+    private void OnSkillWheel(InputAction.CallbackContext context)
+    {
+        Vector2 wheelValue = context.ReadValue<Vector2>();
+
+        if (wheelValue.y > 0)
+            OnNextSkill?.Invoke();
+        else if (wheelValue.y < 0)
             OnPreviousSkill?.Invoke();
-        }
     }
 
     private void OnDestroy()
